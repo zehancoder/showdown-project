@@ -1,0 +1,6 @@
+.onRightSideBar{
+    transform: translateX(80%);
+}
+.onLeftSideBar{
+    transform: translateX(-80%);
+}
