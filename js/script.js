@@ -1,11 +1,7 @@
-// selection
+// side bar element select
 const hideSideBar = document.querySelector("#hide-side-bar");
 const leftSideBar = document.querySelector("#left-side-bar");
 const rightSideBar = document.querySelector("#right-side-bar");
-const mainContentParent = document.querySelector("#main-content-parent");
-const resizeDiv = document.querySelector("#resize-div");
-// selet options
-const parentMoveOption = document.querySelector("#move-main-parent");
 
 // hide side bar event
 hideSideBar.addEventListener("click", () => {
@@ -13,87 +9,151 @@ hideSideBar.addEventListener("click", () => {
   rightSideBar.classList.toggle("onRightSideBar");
 });
 
-// add parent resizing functionality
-let prevWidth = mainContentParent.style.width;
-let prevHeight = mainContentParent.style.height;
-const resizeFunc = () => {
-  resizeDiv.addEventListener("mousedown", (e) => {
-    e.preventDefault();
-    window.addEventListener("mousemove", resize);
-    window.addEventListener("mouseup", stopResize);
-  });
+const canvas = document.querySelector("#canvas");
+const showLayer = document.querySelector("#show-layers");
 
-  const resize = (e) => {
-    e.preventDefault();
+// define elements in array
+let selectedId;
+const elements = JSON.parse(localStorage.getItem("allElement")) || [];
+const selectedItem = null;
 
-    prevWidth = e.clientX - mainContentParent.offsetLeft + 250 + "px";
-    prevHeight = e.clientY - mainContentParent.offsetTop + 250 + "px";
-
-    mainContentParent.style.width = prevWidth;
-    mainContentParent.style.height = prevHeight;
-    console.log(prevHeight, prevWidth);
+// element create event
+const createRectangle = document.querySelector("#create-rectangle");
+const createTriangle = document.querySelector("#create-triangle");
+const createText = document.querySelector("#create-text");
+// create new element function
+const createNewElement = (type, data) => {
+  const elementStyle = {
+    h: data?.h || 200,
+    w: data?.w || 200,
+    x: data?.x || 20,
+    y: data?.y || 20,
+    id: data?.id || Date.now(),
+    text: data?.text || "",
+    type,
+    bg: data?.background || "blue",
   };
 
-  const stopResize = () => {
-    window.removeEventListener("mousemove", resize);
-    window.removeEventListener("mouseup", stopResize);
-  };
+  if (type === "triangle") {
+    elementStyle.w = 350;
+    elementStyle.clipPath = "polygon(50% 0%, 0% 100%, 100% 100%)";
+  }
+
+  if (type === "text") {
+    elementStyle.w = 200;
+    elementStyle.h = 50;
+    elementStyle.bg = "transparent";
+    elementStyle.text = "Text";
+  }
+
+  elements.push(elementStyle);
+
+  renderElement();
 };
 
-resizeFunc();
+const renderElement = () => {
+  canvas.innerHTML = "";
+  elements.forEach((ele) => {
+    const div = document.createElement("div");
+    // resize ele
+    const resizeEle = document.createElement("span");
+    // style resize ele
+    resizeEle.style.cssText = `position: absolute; bottom: 3px; right: 3px; height: 5px; width: 5px; background: white; zIndex: 100; cursor: se-resize`;
 
-// track option select state
-let selectedOption = "";
+    resizeEle.onmousedown = (e) => {
+      startResize(e, ele.id, div);
+    };
 
-// add move main-content-parent functionaliy
-// moveing state
-let moveX = 0;
-let moveY = 0;
-let isDrag = false;
-const moveParent = () => {
-  parentMoveOption.addEventListener("click", () => {
-    if (selectedOption === "") {
-      selectedOption = "parentMove";
-    } else {
-      selectedOption = "";
+    div.id = ele.id;
+    div.style.height = ele.h + "px";
+    div.style.position = "absolute";
+    div.style.width = ele.w + "px";
+    div.style.left = ele.x + "px";
+    div.style.top = ele.y + "px";
+    div.style.background = ele.bg;
+    div.style.cursor = "move";
+    if (ele.type === "triangle") {
+      div.style.clipPath = ele.clipPath;
     }
-    if (selectedOption === "parentMove") {
-      parentMoveOption.style.background = "#364153";
-      mainContentParent.style.cursor = "grab";
-      draggingFunc();
-    } else {
-      parentMoveOption.style.background = "transparent";
-      mainContentParent.style.cursor = "auto";
+    if (ele.type === "text") {
+      div.style.border = "1px solid white";
+      div.style.textAlign = "center";
+      div.innerText = ele.text;
+      div.style.color = "white";
     }
+
+    div.onmousedown = (e) => {
+      selectedId = ele.id;
+      e.preventDefault();
+      dragging(e, ele.id);
+    };
+
+    div.appendChild(resizeEle);
+
+    canvas.appendChild(div);
   });
 
-  const draggingFunc = () => {
-    const downEvent = (e) => {
-      if (selectedOption === "parentMove") {
-        isDrag = true;
-      }
-      if (isDrag === true) {
-        moveX = e.clientX - mainContentParent.offsetLeft;
-        moveY = e.clientY - mainContentParent.offsetTop;
-      }
-    };
-    const moveEvent = (e) => {
-      if (!isDrag) return;
-      mainContentParent.style.left = e.clientX - moveX + "px";
-      mainContentParent.style.top = e.clientY - moveY + "px";
-    };
-    mainContentParent.addEventListener("mousedown", downEvent);
-
-    document.addEventListener("mousemove", moveEvent);
-
-    document.addEventListener("mouseup", () => {
-      isDrag = false;
-    });
-  };
+  layer()
 };
-moveParent();
 
-// add functionality for create new element
-const createNewElement = () => {
-    
-}
+// add dragging functionality
+const dragging = (e, eleId) => {
+  let ele = elements.find((item) => item.id === eleId);
+  if (!ele) return;
+  let x = e.clientX,
+    y = e.clientY;
+  const move = (m) => {
+    m.preventDefault();
+    ele.x += m.clientX - x;
+    ele.y += m.clientY - y;
+
+    x = m.clientX;
+    y = m.clientY;
+
+    const div = document.getElementById(ele.id);
+    if (div) {
+      div.style.left = ele.x + "px";
+      div.style.top = ele.y + "px";
+    }
+  };
+
+  function up(z) {
+    z.preventDefault();
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseup", up);
+  }
+  window.addEventListener("mousemove", move);
+  window.addEventListener("mouseup", up);
+
+  layer()
+};
+
+/// add resize functionality
+const startResize = (e, eleId, div) => {
+  const ele = elements.find((i) => i.id === eleId);
+  console.log(ele);
+};
+
+// render layers
+const layer = () => {
+  showLayer.innerHTML = '';
+  elements.map((ele) => {
+   const layerDiv = document.createElement('div');
+    layerDiv.innerHTML = ele.type;
+    layerDiv.style.textTransform = 'capitalize';
+    layerDiv.style.padding = '6px 10px';
+
+    if(ele.id === selectedId){
+      layerDiv.style.background = 'blue';
+      layerDiv.style.color = 'white';
+
+    }
+
+    showLayer.appendChild(layerDiv)
+  });
+};
+
+// create element handle
+createRectangle.addEventListener("click", () => createNewElement("rectangle"));
+createTriangle.addEventListener("click", () => createNewElement("triangle"));
+createText.addEventListener("click", () => createNewElement("text"));
