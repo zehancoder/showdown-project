@@ -12,7 +12,8 @@ hideSideBar.addEventListener("click", () => {
 const canvas = document.querySelector("#canvas");
 const showLayer = document.querySelector("#show-layers");
 
-// define elements in array
+// define elements in array ans states
+let isDragging = true;
 let selectedId;
 const elements = JSON.parse(localStorage.getItem("allElement")) || [];
 const selectedItem = null;
@@ -53,16 +54,13 @@ const createNewElement = (type, data) => {
 
 const renderElement = () => {
   canvas.innerHTML = "";
+  showLayer.innerHTML = "";
   elements.forEach((ele) => {
     const div = document.createElement("div");
     // resize ele
     const resizeEle = document.createElement("span");
     // style resize ele
-    resizeEle.style.cssText = `position: absolute; bottom: 3px; right: 3px; height: 5px; width: 5px; background: white; zIndex: 100; cursor: se-resize`;
-
-    resizeEle.onmousedown = (e) => {
-      startResize(e, ele.id, div);
-    };
+    resizeEle.style.cssText = `position: absolute; bottom: 3px; right: 2px; height: 5px; width: 5px; background: white; zIndex: 100; cursor: se-resize`;
 
     div.id = ele.id;
     div.style.height = ele.h + "px";
@@ -80,12 +78,31 @@ const renderElement = () => {
       div.style.textAlign = "center";
       div.innerText = ele.text;
       div.style.color = "white";
+
+      div.ondblclick = () => {
+        div.contentEditable = true;
+        div.focus();
+        div.innerText = "";
+        div.style.cursor = "text";
+      };
+
+      div.oninput = (e) => {
+        ele.text = e.target.innerText;
+        div.appendChild(resizeEle);        
+      };
     }
 
     div.onmousedown = (e) => {
+      if (!isDragging) return;
       selectedId = ele.id;
       e.preventDefault();
       dragging(e, ele.id);
+    };
+
+    resizeEle.onmousedown = (e) => {
+      isDragging = false;
+      e.preventDefault();
+      startResize(e, ele.id, div);
     };
 
     div.appendChild(resizeEle);
@@ -93,7 +110,7 @@ const renderElement = () => {
     canvas.appendChild(div);
   });
 
-  layer()
+  layer();
 };
 
 // add dragging functionality
@@ -125,31 +142,52 @@ const dragging = (e, eleId) => {
   window.addEventListener("mousemove", move);
   window.addEventListener("mouseup", up);
 
-  layer()
+  layer();
 };
 
 /// add resize functionality
 const startResize = (e, eleId, div) => {
   const ele = elements.find((i) => i.id === eleId);
-  console.log(ele);
+  if (!ele) return;
+  let x = e.clientX,
+    y = e.clientY;
+  const move = (z) => {
+    const zx = z.clientX - x;
+    const zy = z.clientY - y;
+
+    ele.w = Math.max(20, ele.w + zx);
+    ele.h = Math.max(20, ele.h + zy);
+
+    x = z.clientX;
+    y = z.clientY;
+
+    renderElement();
+  };
+
+  function up() {
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseup", up);
+    isDragging = true;
+  }
+  window.addEventListener("mousemove", move);
+  window.addEventListener("mouseup", up);
 };
 
 // render layers
 const layer = () => {
-  showLayer.innerHTML = '';
+  showLayer.innerHTML = "";
   elements.map((ele) => {
-   const layerDiv = document.createElement('div');
+    const layerDiv = document.createElement("div");
     layerDiv.innerHTML = ele.type;
-    layerDiv.style.textTransform = 'capitalize';
-    layerDiv.style.padding = '6px 10px';
+    layerDiv.style.textTransform = "capitalize";
+    layerDiv.style.padding = "6px 10px";
 
-    if(ele.id === selectedId){
-      layerDiv.style.background = 'blue';
-      layerDiv.style.color = 'white';
-
+    if (ele.id === selectedId) {
+      layerDiv.style.background = "blue";
+      layerDiv.style.color = "white";
     }
 
-    showLayer.appendChild(layerDiv)
+    showLayer.appendChild(layerDiv);
   });
 };
 
